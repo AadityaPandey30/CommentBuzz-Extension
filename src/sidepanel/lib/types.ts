@@ -75,4 +75,5 @@ export interface BrainDigestResponse {
   patterns: string[];
   postsAnalyzedCount: number;
   updatedAt: string | null;
+  pendingInsightCount: number;
 }

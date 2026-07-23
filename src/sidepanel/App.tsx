@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import AuthGate from "./components/AuthGate";
 import AnalyzeTab from "./components/AnalyzeTab";
 import SettingsTab from "./components/SettingsTab";
+import BrainControl from "./components/BrainControl";
 import { getToken, getEmail, clearSession } from "./lib/storage";
-import { brainDashboardUrl } from "./lib/api";
 
 type Tab = "analyze" | "settings";
 
@@ -60,14 +60,7 @@ export default function App() {
         <TabButton active={tab === "settings"} onClick={() => setTab("settings")}>
           Settings
         </TabButton>
-        <a
-          href={brainDashboardUrl()}
-          target="_blank"
-          rel="noreferrer"
-          className="ml-auto flex items-center px-2 text-xs text-brand-600 underline underline-offset-2"
-        >
-          View Brain
-        </a>
+        <BrainControl />
       </nav>
 
       <main className="flex-1 overflow-y-auto">

@@ -5,92 +5,99 @@ import type { ExtractedPost, PostAnalysisResult, GeneratedCommentResult } from "
 import AnalysisCard from "./AnalysisCard";
 import CommentCard from "./CommentCard";
 
-type Status = "idle" | "reading" | "analyzing" | "generating" | "done" | "error";
+type AnalyzeStatus = "idle" | "reading" | "analyzing" | "done" | "error";
+type CommentStatus = "idle" | "generating" | "done" | "error";
 
 export default function AnalyzeTab() {
-  const [status, setStatus] = useState<Status>("idle");
+  const [analyzeStatus, setAnalyzeStatus] = useState<AnalyzeStatus>("idle");
+  const [commentStatus, setCommentStatus] = useState<CommentStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [post, setPost] = useState<ExtractedPost | null>(null);
   const [postHash, setPostHash] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<PostAnalysisResult | null>(null);
   const [comments, setComments] = useState<GeneratedCommentResult[]>([]);
 
-  async function runFullPipeline() {
+  async function handleAnalyze() {
     setError(null);
+    setCommentError(null);
     setComments([]);
     setAnalysis(null);
+    setCommentStatus("idle");
 
     try {
-      setStatus("reading");
+      setAnalyzeStatus("reading");
       const currentPost = await getCurrentPost();
       setPost(currentPost);
 
-      setStatus("analyzing");
+      setAnalyzeStatus("analyzing");
       const { postHash: hash, analysis: result } = await analyzePost(currentPost);
       setPostHash(hash);
       setAnalysis(result);
-
-      setStatus("generating");
-      const generated = await generateComments({
-        postHash: hash,
-        post: currentPost,
-        analysis: result,
-      });
-      setComments(generated.comments);
-      setStatus("done");
+      setAnalyzeStatus("done");
     } catch (err) {
       setError(err instanceof ApiError || err instanceof Error ? err.message : "Something went wrong");
-      setStatus("error");
+      setAnalyzeStatus("error");
     }
   }
 
-  async function handleRegenerate() {
+  async function handleGenerateComments() {
     if (!post || !postHash || !analysis) return;
-    setError(null);
-    setStatus("generating");
+    setCommentError(null);
+    setCommentStatus("generating");
     try {
       const generated = await generateComments({ postHash, post, analysis });
       setComments(generated.comments);
-      setStatus("done");
+      setCommentStatus("done");
     } catch (err) {
-      setError(err instanceof ApiError || err instanceof Error ? err.message : "Something went wrong");
-      setStatus("error");
+      setCommentError(err instanceof ApiError || err instanceof Error ? err.message : "Something went wrong");
+      setCommentStatus("error");
     }
   }
 
-  const isBusy = status === "reading" || status === "analyzing" || status === "generating";
+  const isAnalyzing = analyzeStatus === "reading" || analyzeStatus === "analyzing";
+  const isGeneratingComments = commentStatus === "generating";
 
   return (
     <div className="flex flex-col gap-4 p-4">
       <button
-        onClick={runFullPipeline}
-        disabled={isBusy}
+        onClick={handleAnalyze}
+        disabled={isAnalyzing}
         className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-60"
       >
-        {status === "reading" && "Reading post..."}
-        {status === "analyzing" && "Analyzing..."}
-        {status === "generating" && "Writing comments..."}
-        {(status === "idle" || status === "done" || status === "error") && "Analyze Current Post"}
+        {analyzeStatus === "reading" && "Reading post..."}
+        {analyzeStatus === "analyzing" && "Analyzing..."}
+        {(analyzeStatus === "idle" || analyzeStatus === "done" || analyzeStatus === "error") &&
+          "Analyze Current Post"}
       </button>
 
-      {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-      )}
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      {analysis && <AnalysisCard analysis={analysis} />}
+      {analysis && (
+        <>
+          <AnalysisCard analysis={analysis} />
+
+          <button
+            onClick={handleGenerateComments}
+            disabled={isGeneratingComments}
+            className="rounded-lg border border-brand-600 px-3 py-2 text-sm font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-60"
+          >
+            {isGeneratingComments
+              ? "Writing comments..."
+              : comments.length > 0
+                ? "Regenerate Comments"
+                : "Generate Comments"}
+          </button>
+
+          {commentError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{commentError}</p>
+          )}
+        </>
+      )}
 
       {comments.length > 0 && (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">Comment Suggestions</h3>
-            <button
-              onClick={handleRegenerate}
-              disabled={isBusy}
-              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-            >
-              Regenerate
-            </button>
-          </div>
+          <h3 className="text-sm font-semibold text-slate-900">Comment Suggestions</h3>
           {comments.map((c, i) => (
             <CommentCard key={i} result={c} />
           ))}

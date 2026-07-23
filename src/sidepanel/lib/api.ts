@@ -88,6 +88,12 @@ export function getBrainDigest() {
   return request<BrainDigestResponse>("/api/brain");
 }
 
+export function refreshBrainDigest() {
+  return request<BrainDigestResponse & { processedCount: number }>("/api/brain/refresh", {
+    method: "POST",
+  });
+}
+
 export function brainDashboardUrl() {
   return `${BASE_URL}/brain`;
 }
